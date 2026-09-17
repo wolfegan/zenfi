@@ -97,6 +97,7 @@ CREATE TABLE transactions (
   installments_total INTEGER,
   installment_number INTEGER,
   purchase_group_id UUID,
+  origem TEXT NOT NULL DEFAULT 'app' CHECK (origem IN ('app', 'telegram_bot')),
   created_at BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT
 );
 
@@ -217,6 +218,9 @@ AS $$
   UPDATE public.accounts SET balance = balance + p_delta WHERE id = p_account_id;
 $$;
 GRANT EXECUTE ON FUNCTION public.increment_account_balance(UUID, NUMERIC) TO authenticated;
+-- service_role: usado pela Edge Function bot-create-transaction para manter o
+-- saldo da conta consistente quando a transação vem do bot do Telegram.
+GRANT EXECUTE ON FUNCTION public.increment_account_balance(UUID, NUMERIC) TO service_role;
 
 -- =============================================================================
 -- Goals
@@ -237,6 +241,23 @@ CREATE TABLE goals (
 CREATE INDEX idx_goals_user_id ON goals(user_id);
 
 -- =============================================================================
+-- Bot Connections (vínculo com o bot do Telegram)
+-- =============================================================================
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+CREATE TABLE bot_connections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  telegram_chat_id BIGINT UNIQUE,
+  connection_code TEXT UNIQUE NOT NULL,
+  code_expires_at TIMESTAMPTZ NOT NULL,
+  connected_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_bot_connections_user_id ON bot_connections(user_id);
+
+-- =============================================================================
 -- RLS (Row Level Security) Policies
 -- =============================================================================
 -- Enable RLS on all tables
@@ -251,6 +272,7 @@ ALTER TABLE debt_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE investments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE goals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bot_connections ENABLE ROW LEVEL SECURITY;
 
 -- Profiles: users can read/update their own profile
 CREATE POLICY "Users can view own profile" ON profiles FOR SELECT USING (auth.uid() = id);
@@ -307,6 +329,20 @@ CREATE POLICY "Users can view own goals" ON goals FOR SELECT USING (auth.uid() =
 CREATE POLICY "Users can insert own goals" ON goals FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own goals" ON goals FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete own goals" ON goals FOR DELETE USING (auth.uid() = user_id);
+
+-- Bot connections: users can view/manage only their own row
+CREATE POLICY "Users can view own bot connection" ON bot_connections FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own bot connection" ON bot_connections FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own bot connection" ON bot_connections FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own bot connection" ON bot_connections FOR DELETE USING (auth.uid() = user_id);
+
+-- Bot connections: the Telegram bot backend uses the service_role key to read
+-- pending codes and confirm a connection (set telegram_chat_id/connected_at)
+-- without ever holding the user's session. The service_role Postgres role
+-- already has BYPASSRLS in Supabase, so these policies are redundant defense
+-- in depth in case that ever changes, not the only thing granting access.
+CREATE POLICY "Service role can view bot connections" ON bot_connections FOR SELECT TO service_role USING (true);
+CREATE POLICY "Service role can update bot connections" ON bot_connections FOR UPDATE TO service_role USING (true) WITH CHECK (true);
 
 -- =============================================================================
 -- Auto-create profile on user signup
