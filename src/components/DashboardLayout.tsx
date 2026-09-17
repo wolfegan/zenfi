@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { useTheme } from "@/lib/theme";
+import { usePrivacy } from "@/lib/privacy";
 import {
   ArrowDownUp,
   CreditCard,
@@ -22,6 +24,13 @@ import {
   Sun,
   Bug,
   Plus,
+  Calculator,
+  Sparkles,
+  Calendar as CalendarIcon,
+  RefreshCw,
+  ArrowLeftRight,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -33,6 +42,35 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { BugReportModal } from "@/components/BugReportModal";
 import { QuickTransactionModal } from "@/components/QuickTransactionModal";
+import { FinancialCalculatorModal } from "@/components/FinancialCalculatorModal";
+import { PurchaseSimulatorModal } from "@/components/PurchaseSimulatorModal";
+import { FinancialCalendarModal } from "@/components/FinancialCalendarModal";
+import { SubscriptionsModal } from "@/components/SubscriptionsModal";
+import { TransferModal } from "@/components/TransferModal";
+
+export function openCalculator() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-calculator"));
+}
+
+export function openSimulator() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-simulator"));
+}
+
+export function openCalendar() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-calendar"));
+}
+
+export function openSubscriptions() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-subscriptions"));
+}
+
+export function openTransfer() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-transfer"));
+}
+
+export function openQuickTransaction() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-quick-transaction"));
+}
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -85,20 +123,40 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [bugModalOpen, setBugModalOpen] = useState(false);
   const [quickModalOpen, setQuickModalOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window !== "undefined") {
-      return document.documentElement.classList.contains("dark");
-    }
-    return false;
-  });
+  const [calcModalOpen, setCalcModalOpen] = useState(false);
+  const [simulatorModalOpen, setSimulatorModalOpen] = useState(false);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [subsModalOpen, setSubsModalOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
 
+  const { isDark: darkMode, toggleTheme } = useTheme();
+  const { hideBalance, toggleHideBalance } = usePrivacy();
+
+  // Global event listeners for tool modals
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, [darkMode]);
+    const handleOpenCalc = () => setCalcModalOpen(true);
+    const handleOpenSim = () => setSimulatorModalOpen(true);
+    const handleOpenCal = () => setCalendarModalOpen(true);
+    const handleOpenSub = () => setSubsModalOpen(true);
+    const handleOpenTrf = () => setTransferModalOpen(true);
+    const handleOpenQuick = () => setQuickModalOpen(true);
+
+    window.addEventListener("zenfi:open-calculator", handleOpenCalc);
+    window.addEventListener("zenfi:open-simulator", handleOpenSim);
+    window.addEventListener("zenfi:open-calendar", handleOpenCal);
+    window.addEventListener("zenfi:open-subscriptions", handleOpenSub);
+    window.addEventListener("zenfi:open-transfer", handleOpenTrf);
+    window.addEventListener("zenfi:open-quick-transaction", handleOpenQuick);
+
+    return () => {
+      window.removeEventListener("zenfi:open-calculator", handleOpenCalc);
+      window.removeEventListener("zenfi:open-simulator", handleOpenSim);
+      window.removeEventListener("zenfi:open-calendar", handleOpenCal);
+      window.removeEventListener("zenfi:open-subscriptions", handleOpenSub);
+      window.removeEventListener("zenfi:open-transfer", handleOpenTrf);
+      window.removeEventListener("zenfi:open-quick-transaction", handleOpenQuick);
+    };
+  }, []);
 
   // Close sidebar on route change (mobile)
   useEffect(() => {
@@ -160,6 +218,68 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             />
           </motion.div>
         ))}
+
+        {/* Ferramentas Práticas */}
+        <div className="pt-4 pb-1 px-3">
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+            Ferramentas
+          </span>
+        </div>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setTransferModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <ArrowLeftRight className="w-4 h-4 text-cyan-500 shrink-0" />
+          <span>Transferência entre Contas</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setCalendarModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <CalendarIcon className="w-4 h-4 text-blue-500 shrink-0" />
+          <span>Calendário Financeiro</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setSubsModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <RefreshCw className="w-4 h-4 text-purple-500 shrink-0" />
+          <span>Assinaturas & Recorrências</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setCalcModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <Calculator className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>Calculadora Rápida</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setSimulatorModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>Simular Compras Futuras</span>
+        </button>
       </nav>
 
       {/* Bottom actions */}
@@ -177,7 +297,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           Configurações
         </Link>
         <button
-          onClick={() => setDarkMode(!darkMode)}
+          onClick={toggleHideBalance}
+          className="flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg transition-all duration-200 w-full text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+        >
+          {hideBalance ? (
+            <EyeOff className="w-4 h-4 shrink-0 text-primary" />
+          ) : (
+            <Eye className="w-4 h-4 shrink-0" />
+          )}
+          {hideBalance ? "Mostrar saldos" : "Ocultar saldos"}
+        </button>
+        <button
+          onClick={toggleTheme}
           className="flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg transition-all duration-200 w-full text-muted-foreground hover:text-foreground hover:bg-secondary/60"
         >
           {darkMode ? (
@@ -295,9 +426,34 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             />
             <span className="text-sm font-semibold">Zenfi</span>
           </Link>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1.5">
             <button
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={() => setCalcModalOpen(true)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-emerald-600 dark:text-emerald-400"
+              title="Calculadora"
+            >
+              <Calculator className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setSimulatorModalOpen(true)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-amber-500"
+              title="Simulador de Compras"
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
+            <button
+              onClick={toggleHideBalance}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
+              title={hideBalance ? "Mostrar saldos" : "Ocultar saldos"}
+            >
+              {hideBalance ? (
+                <EyeOff className="w-4 h-4 text-primary" />
+              ) : (
+                <Eye className="w-4 h-4 text-muted-foreground" />
+              )}
+            </button>
+            <button
+              onClick={toggleTheme}
               className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
             >
               {darkMode ? (
@@ -379,6 +535,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
       <BugReportModal open={bugModalOpen} onOpenChange={setBugModalOpen} />
       <QuickTransactionModal open={quickModalOpen} onOpenChange={setQuickModalOpen} />
+      <FinancialCalculatorModal open={calcModalOpen} onOpenChange={setCalcModalOpen} />
+      <PurchaseSimulatorModal open={simulatorModalOpen} onOpenChange={setSimulatorModalOpen} />
+      <FinancialCalendarModal open={calendarModalOpen} onOpenChange={setCalendarModalOpen} />
+      <SubscriptionsModal open={subsModalOpen} onOpenChange={setSubsModalOpen} />
+      <TransferModal open={transferModalOpen} onOpenChange={setTransferModalOpen} />
     </div>
   );
 }
+
