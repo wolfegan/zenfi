@@ -13,6 +13,7 @@ import {
   useGoals,
   useTransactions,
   useCreditCards,
+  computeCardStats,
 } from "@/hooks/use-supabase";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
@@ -84,6 +85,7 @@ import {
   demoDebts as demoDebtList,
   demoAccounts as demoAcc,
   demoGoals as demoGoalList,
+  demoCreditCards as demoCardList,
 } from "@/lib/demo-data";
 import { toast } from "sonner";
 import { OnboardingModal } from "@/components/OnboardingModal";
@@ -488,6 +490,9 @@ export default function Dashboard() {
   const debts = useDemo ? demoDebtList : realDebts;
   const accounts = useDemo ? demoAcc : realAccounts;
   const goals = useDemo ? demoGoalList : realGoals;
+  const creditCards = useDemo
+    ? demoCardList.map((c: any) => ({ ...c, ...computeCardStats(c, c.bills) }))
+    : (realCreditCards ?? []);
 
   useDebtNotifications(debts);
 
@@ -544,7 +549,7 @@ export default function Dashboard() {
     .filter((t) => t.is_fixed && t.type === "expense")
     .reduce((s, t) => s + t.amount, 0);
 
-  const projectedCardBills = (realCreditCards ?? []).reduce((sum, card) => {
+  const projectedCardBills = creditCards.reduce((sum: number, card: any) => {
     const b = (card.bills ?? []).find((bill: any) => bill.month === selectedMonth);
     if (!b) return sum;
     const billTotal = Number(b.total_amount) + Number(b.rollover_amount ?? 0) - Number(b.paid_amount ?? 0);
@@ -698,15 +703,8 @@ export default function Dashboard() {
 
         {useDemo && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-sm bg-secondary/50 text-[10px] text-muted-foreground">
-            <Info className="w-3 h-3" />
-            Modo demonstração — dados de exemplo.{" "}
-            <button
-              onClick={() => window.location.reload()}
-              className="underline hover:text-foreground"
-            >
-              Recarregar
-            </button>{" "}
-            após configurar Supabase.
+            <Info className="w-3 h-3 shrink-0" />
+            <span>Modo demonstração — dados fictícios para exploração.</span>
           </div>
         )}
 
@@ -896,7 +894,7 @@ export default function Dashboard() {
             <div className="flex flex-col items-start md:items-end gap-3 shrink-0">
               <div className="flex items-center gap-2 w-full md:w-auto">
                 <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                  <SelectTrigger className="w-full md:w-[190px] h-10 text-xs rounded-xl bg-background/80 border-border/80 shadow-xs font-semibold">
+                  <SelectTrigger className="w-full md:w-[235px] h-10 text-xs rounded-xl bg-background/80 border-border/80 shadow-xs font-semibold">
                     <SelectValue placeholder="Selecione o mês" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1359,9 +1357,9 @@ export default function Dashboard() {
                   Gerenciar →
                 </a>
               </div>
-              {realCreditCards && realCreditCards.length > 0 ? (
+              {creditCards.length > 0 ? (
                 <div className="space-y-3">
-                  {realCreditCards.map((card: any) => {
+                  {creditCards.map((card: any) => {
                     const bill = card.currentBill;
                     const billOpen = bill
                       ? Math.max(
@@ -1457,7 +1455,7 @@ export default function Dashboard() {
         }}
         bill={payingBill}
         cardName={
-          realCreditCards?.find(
+          creditCards.find(
             (c: any) => c.id === payingBill?.credit_card_id,
           )?.name
         }

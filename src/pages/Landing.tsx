@@ -49,7 +49,7 @@ export default function Landing() {
   const reducedMotion = useReducedMotion();
   const [menu, setMenu] = useState(false);
   const go = () => navigate(isAuthenticated ? "/dashboard" : "/auth");
-  const reveal = reducedMotion ? {} : { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-80px" }, transition: { duration: .65, ease } };
+  const reveal = reducedMotion ? {} : { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: "some" as const }, transition: { duration: .65, ease } };
   return <div className="zf-landing">
     <header className="zf-header"><div className="zf-shell zf-nav">
       <Link to="/" className="zf-logo" aria-label="Zenfi, página inicial"><img src="/favicon-2.png" alt="Zenfi" className="w-8 h-8 rounded-xl object-cover shadow-xs" />Zenfi</Link>

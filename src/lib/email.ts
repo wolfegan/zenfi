@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 
-// Singleton instance for Resend API client
-const resendApiKey = import.meta.env.VITE_RESEND_API_KEY || process.env.RESEND_API_KEY;
+// Singleton instance for Resend API client (server-side only — never expose via VITE_)
+const resendApiKey = typeof process !== "undefined" ? process.env.RESEND_API_KEY : undefined;
 export const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 export interface SendEmailOptions {

@@ -2,10 +2,6 @@ import axios from "axios";
 import { supabase } from "@/lib/supabase";
 import { findBankPreset } from "@/components/BankLogo";
 
-export const PLUGGY_CLIENT_ID = import.meta.env.VITE_PLUGGY_CLIENT_ID || "e276b98a-4518-4a6f-8876-96902baf5794";
-export const PLUGGY_CLIENT_SECRET = import.meta.env.VITE_PLUGGY_CLIENT_SECRET || "ACcDNycFVojjES12VmU4850I-mdA7dRfddaQlxvTgos";
-export const PLUGGY_API_KEY = import.meta.env.VITE_PLUGGY_API_KEY || "";
-
 export interface PluggyBankConnection {
   id: string;
   bankId: string;
@@ -15,30 +11,23 @@ export interface PluggyBankConnection {
   lastSyncedAt: string;
 }
 
-export async function fetchPluggyApiKey(): Promise<string> {
-  if (PLUGGY_API_KEY) return PLUGGY_API_KEY;
-  try {
-    const res = await axios.post("https://api.pluggy.ai/auth", {
-      clientId: PLUGGY_CLIENT_ID,
-      clientSecret: PLUGGY_CLIENT_SECRET,
-    });
-    return res.data.apiKey;
-  } catch (err) {
-    console.warn("Autenticação com Pluggy API falhou:", err);
-    return "";
-  }
+async function callPluggyApi<T>(payload: Record<string, unknown>): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Usuário não autenticado.");
+  const res = await axios.post<T>("/api/pluggy", payload, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data;
 }
 
 export async function fetchPluggyConnectToken(itemId?: string): Promise<string> {
   try {
-    const apiKey = await fetchPluggyApiKey();
-    if (!apiKey) return "";
-    const res = await axios.post(
-      "https://api.pluggy.ai/connect_token",
-      { itemId },
-      { headers: { "X-API-KEY": apiKey } }
-    );
-    return res.data.accessToken;
+    const data = await callPluggyApi<{ accessToken?: string }>({
+      action: "connect_token",
+      itemId,
+    });
+    return data.accessToken || "";
   } catch (err) {
     console.warn("Erro ao gerar Connect Token na Pluggy:", err);
     return "";
@@ -257,29 +246,12 @@ export async function syncRealPluggyItemToSupabase(itemId: string, userId: strin
     throw new Error("ID do usuário ou Item da Pluggy inválido.");
   }
 
-  const apiKey = await fetchPluggyApiKey();
-  if (!apiKey) {
-    throw new Error("Não foi possível autenticar na Pluggy API.");
-  }
-
-  // 1. Fetch Item details (bank name, connector)
-  let bankName = "Banco Conectado";
-  try {
-    const itemRes = await axios.get(`https://api.pluggy.ai/items/${itemId}`, {
-      headers: { "X-API-KEY": apiKey },
-    });
-    if (itemRes.data?.connector?.name) {
-      bankName = itemRes.data.connector.name;
-    }
-  } catch (err) {
-    console.warn("Could not fetch item info:", err);
-  }
-
-  // 2. Fetch real accounts for this item
-  const accountsRes = await axios.get(`https://api.pluggy.ai/accounts?itemId=${itemId}`, {
-    headers: { "X-API-KEY": apiKey },
-  });
-  const pluggyAccounts = accountsRes.data?.results || [];
+  const { bankName, accounts: pluggyAccounts, transactionsByAccount } =
+    await callPluggyApi<{
+      bankName: string;
+      accounts: any[];
+      transactionsByAccount: Record<string, any[]>;
+    }>({ action: "fetch_item", itemId });
 
   // 3. Fetch user's categories in Supabase
   const { data: existingCats } = await supabase
@@ -340,11 +312,7 @@ export async function syncRealPluggyItemToSupabase(itemId: string, userId: strin
 
     // Fetch real transactions for this account
     try {
-      const txsRes = await axios.get(
-        `https://api.pluggy.ai/transactions?accountId=${pluggyAcc.id}`,
-        { headers: { "X-API-KEY": apiKey } }
-      );
-      const pluggyTxs = txsRes.data?.results || [];
+      const pluggyTxs = transactionsByAccount?.[pluggyAcc.id] || [];
 
       for (const tx of pluggyTxs) {
         const rawAmount = tx.amount || 0;

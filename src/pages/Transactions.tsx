@@ -1223,7 +1223,12 @@ export default function Transactions() {
                           s + (t.type === "income" ? t.amount : -t.amount),
                         0,
                       );
-                      return `${net >= 0 ? "+" : "-"}${formatCurrency(Math.abs(net))}`;
+                      return (
+                        <>
+                          {net >= 0 ? "+" : "-"}
+                          {formatCurrency(Math.abs(net))}
+                        </>
+                      );
                     })()}
                   </span>
                 </div>

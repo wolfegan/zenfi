@@ -81,7 +81,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left panel — decorative */}
-      <div className="hidden lg:flex lg:w-[45%] bg-foreground flex-col justify-between p-12 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-[45%] bg-zinc-950 flex-col justify-between p-12 relative overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-white/5 blur-3xl" />
           <div className="absolute bottom-1/4 left-1/4 w-64 h-64 rounded-full bg-white/5 blur-3xl" />
@@ -166,6 +166,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="seu@email.com"
                   className="pl-9 h-10 rounded-xl"
                   value={email}
@@ -185,6 +186,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete={step === "signup" ? "new-password" : "current-password"}
                   placeholder="sua senha"
                   className="pl-9 h-10 rounded-xl"
                   value={password}
