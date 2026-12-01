@@ -18,6 +18,7 @@ import {
   buildInstallmentRows,
   currentBillMonth,
 } from "../src/lib/credit-card.js";
+import { isInternalMovement } from "../src/lib/transaction.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -247,7 +248,7 @@ async function monthlySummary(s: ZenfiSession, month: string) {
   const cats = must(catRes, "Categorias") ?? [];
   const budgets = must(budRes, "Orçamentos") ?? [];
   const isPending = (t: Row) => (t.status ?? "confirmed") === "pending";
-  const conf = all.filter((t: Row) => !isPending(t));
+  const conf = all.filter((t: Row) => !isPending(t) && !isInternalMovement(t));
   const pend = all.filter(isPending);
   const sum = (arr: Row[], f: (t: Row) => boolean) =>
     round2(arr.filter(f).reduce((a, t) => a + Number(t.amount), 0));
@@ -570,7 +571,12 @@ export function createZenfiServer(): McpServer {
       const out: Row[] = [];
       for (let i = 0; i < n; i++) {
         const m = addMonthsYm(start, i);
-        const mt = rows.filter((t: Row) => t.date.startsWith(m) && (t.status ?? "confirmed") !== "pending");
+        const mt = rows.filter(
+          (t: Row) =>
+            t.date.startsWith(m) &&
+            (t.status ?? "confirmed") !== "pending" &&
+            !isInternalMovement(t),
+        );
         const inc = round2(mt.filter((t: Row) => t.type === "income").reduce((a: number, t: Row) => a + Number(t.amount), 0));
         const exp = round2(mt.filter((t: Row) => t.type === "expense").reduce((a: number, t: Row) => a + Number(t.amount), 0));
         out.push({ month: m, income: inc, expenses: exp, balance: round2(inc - exp) });

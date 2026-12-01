@@ -724,39 +724,6 @@ export default function Accounts() {
                         {formatCurrency(acc.balance)}
                       </p>
                     </div>
-
-                    <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/40">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-xs h-7 px-2.5 rounded-lg flex-1 justify-center border-border/60"
-                        onClick={() => {
-                          setEditingAcc(acc);
-                          setForm({
-                            name: acc.name,
-                            type: acc.type,
-                            balance: formatCurrencyInput(acc.balance),
-                            color: acc.color,
-                          });
-                          setDialogOpen(true);
-                        }}
-                      >
-                        <Pencil className="w-3 h-3 mr-1.5" />
-                        Editar
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-xs h-7 px-2.5 rounded-lg text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => {
-                          setDeletingId(acc.id);
-                          setDeleteDialogOpen(true);
-                        }}
-                      >
-                        <Trash2 className="w-3 h-3 mr-1.5" />
-                        Excluir
-                      </Button>
-                    </div>
                   </div>
                 </motion.div>
               );

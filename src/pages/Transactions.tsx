@@ -36,6 +36,7 @@ import {
   useMonthlySummary,
 } from "@/hooks/use-supabase";
 import { parseBRLAmount, formatCurrencyInput, getCategoryIcon } from "@/lib/utils";
+import { isInternalMovement } from "@/lib/transaction";
 import { BRLCurrencyInput } from "@/components/ui/BRLCurrencyInput";
 import { BankLogo } from "@/components/BankLogo";
 import { motion, AnimatePresence } from "framer-motion";
@@ -199,9 +200,14 @@ export default function Transactions() {
     [realTransactions, month],
   );
 
+  const filteredDemoTransactions = useMemo(
+    () => demoTransactions.filter((t: any) => t.date.startsWith(month)),
+    [month],
+  );
+
   const useDemo = !!user?.is_anonymous;
 
-  const allTxs = useDemo ? demoTransactions : filteredRealTransactions;
+  const allTxs = useDemo ? filteredDemoTransactions : filteredRealTransactions;
   const categories = useDemo ? demoCategories : realCategories;
   const creditCards = useDemo ? demoCreditCards : realCreditCards;
   const accounts = useDemo ? demoAccounts : (realAccounts || []);
@@ -431,7 +437,7 @@ export default function Transactions() {
   };
 
   const confirmedTxs = allTxs.filter(
-    (t: any) => (t.status ?? "confirmed") !== "pending",
+    (t: any) => (t.status ?? "confirmed") !== "pending" && !isInternalMovement(t),
   );
   const totalIncome = confirmedTxs
     .filter((t: any) => t.type === "income")

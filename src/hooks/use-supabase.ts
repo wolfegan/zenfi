@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { isInternalMovement } from "@/lib/transaction";
 import type {
   Category,
   Transaction,
@@ -627,8 +628,10 @@ export function useMonthlySummary(month: string) {
     const budgets = budgetRes.data ?? [];
     const allMonthTx = txs.filter((t) => t.date.startsWith(month));
     const isPending = (t: any) => (t.status ?? "confirmed") === "pending";
-    // Os totais consideram só lançamentos confirmados; previstos vão à parte.
-    const monthTx = allMonthTx.filter((t) => !isPending(t));
+    // Os totais consideram só lançamentos confirmados e excluem transferências/pagamentos de fatura.
+    const monthTx = allMonthTx.filter(
+      (t) => !isPending(t) && !isInternalMovement(t),
+    );
     const pendingTx = allMonthTx.filter(isPending);
 
     const pendingIncome = pendingTx
@@ -750,7 +753,8 @@ export function useMonthlyEvolution(months: number) {
       const monthTx = (txs ?? []).filter(
         (t) =>
           t.date.startsWith(month) &&
-          (t.status ?? "confirmed") !== "pending",
+          (t.status ?? "confirmed") !== "pending" &&
+          !isInternalMovement(t),
       );
       const income = monthTx
         .filter((t) => t.type === "income")
@@ -828,7 +832,8 @@ export function useFinancialHealthScore() {
     const monthTx = txs.filter(
       (t) =>
         t.date.startsWith(currentMonth) &&
-        (t.status ?? "confirmed") !== "pending",
+        (t.status ?? "confirmed") !== "pending" &&
+        !isInternalMovement(t),
     );
     const totalIncome = monthTx
       .filter((t) => t.type === "income")

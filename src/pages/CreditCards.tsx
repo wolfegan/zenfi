@@ -689,7 +689,7 @@ export default function CreditCardsPage() {
                           <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span>Fechamento dia {card.closing_day} · Vence dia {card.due_day}</span>
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">
-                              Melhor dia compra dia {card.closing_day >= 28 ? "01" : String(card.closing_day + 1).padStart(2, "0")}
+                              Melhor dia para compra: dia {card.closing_day >= 28 ? "01" : String(card.closing_day + 1).padStart(2, "0")}
                             </span>
                           </p>
                         </div>
@@ -910,8 +910,8 @@ export default function CreditCardsPage() {
                                 </button>
                                 <div>
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold capitalize">
-                                      Fatura {monthLabel}
+                                    <span className="text-xs font-bold">
+                                      Fatura de {monthLabel}
                                     </span>
                                     {!bill.is_paid && !isRolled && (
                                       <span
@@ -953,6 +953,19 @@ export default function CreditCardsPage() {
                                     )}
                                   </PrivacyValue>
                                 </span>
+                                {!bill.is_paid && !isRolled && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-6 px-2 text-[10px] font-semibold rounded-md border-primary/30 text-primary hover:bg-primary/10"
+                                    onClick={() => {
+                                      setPayingBill(bill);
+                                      setPayBillOpen(true);
+                                    }}
+                                  >
+                                    Pagar
+                                  </Button>
+                                )}
                                 <Button
                                   variant="ghost"
                                   size="icon"

@@ -1006,7 +1006,7 @@ export default function Dashboard() {
         {/* 3. 4 CARDS INDICADORES FINANCEIROS PRINCIPAIS */}
         {/* ========================================================================= */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Saldo Atual em Contas */}
+          {/* Resultado do Mês */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1015,19 +1015,19 @@ export default function Dashboard() {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Saldo Atual em Contas
+                Resultado do Mês
               </span>
-              <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Wallet className="w-4 h-4" />
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${(summary?.balance ?? 0) >= 0 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-destructive/10 text-destructive"}`}>
+                <TrendingUp className="w-4 h-4" />
               </div>
             </div>
-            <p className="text-2xl font-bold tracking-tight tabular-nums">
-              {formatCurrency(totalAccountsBalance)}
+            <p className={`text-2xl font-bold tracking-tight tabular-nums ${(summary?.balance ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
+              {formatCurrency(summary?.balance ?? 0)}
             </p>
             <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-border/40 text-[11px] text-muted-foreground">
-              <span>{accounts.length} conta{accounts.length !== 1 ? "s" : ""} cadastrada{accounts.length !== 1 ? "s" : ""}</span>
-              <a href="/accounts" className="text-primary font-medium hover:underline flex items-center gap-0.5">
-                Ver contas →
+              <span>Taxa de poupança: {(summary?.savingsRate ?? 0).toFixed(0)}%</span>
+              <a href="/reports" className="text-primary font-medium hover:underline flex items-center gap-0.5">
+                Relatórios →
               </a>
             </div>
           </motion.div>
