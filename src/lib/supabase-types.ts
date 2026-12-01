@@ -104,6 +104,7 @@ export interface Transaction {
   installments_total?: number | null;
   installment_number?: number | null;
   purchase_group_id?: string | null;
+  origem?: "app" | "telegram_bot";
   created_at: number;
 }
 
@@ -314,4 +315,14 @@ export interface InvestmentsSummary {
   totalReturn: number;
   returnPercentage: number;
   count: number;
+}
+
+export interface BotConnection {
+  id: string;
+  user_id: string;
+  telegram_chat_id: number | null;
+  connection_code: string;
+  code_expires_at: string;
+  connected_at: string | null;
+  created_at: string;
 }

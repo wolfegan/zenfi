@@ -30,6 +30,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { BugReportModal } from "@/components/BugReportModal";
+import { ConnectAICard } from "@/components/ConnectAICard";
 
 export default function Settings() {
   const { isAuthenticated, isLoading, user, updateProfile } = useAuth();
@@ -216,11 +217,14 @@ export default function Settings() {
           </div>
         </motion.div>
 
+        {/* Connect AI (Telegram bot) Card */}
+        <ConnectAICard delay={0.15} />
+
         {/* Feedback / Bug Report Card */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
+          transition={{ delay: 0.2 }}
           className="p-5 rounded-xl border bg-card"
         >
           <div className="flex items-center gap-3 mb-4">
@@ -249,7 +253,7 @@ export default function Settings() {
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: 0.25 }}
           className="p-5 rounded-xl border border-destructive/30 bg-destructive/5"
         >
           <div className="flex items-center gap-3 mb-3">
@@ -283,7 +287,7 @@ export default function Settings() {
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
+          transition={{ delay: 0.3 }}
           className="p-5 rounded-xl border bg-card"
         >
           <div className="flex items-center gap-3 mb-4">

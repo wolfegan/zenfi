@@ -17,6 +17,7 @@ import type {
   DebtsSummary,
   GoalsSummary,
   InvestmentsSummary,
+  BotConnection,
 } from "@/lib/supabase-types";
 import {
   billMonthForDate,
@@ -1855,6 +1856,129 @@ export function useAccounts() {
     create,
     update,
     remove,
+    refetch: fetch,
+  };
+}
+
+// =============================================================================
+// Bot Connection ("Conectar IA" — vínculo com o bot do Telegram)
+// =============================================================================
+
+const BOT_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // sem 0/O e 1/I
+const BOT_CODE_LENGTH = 6;
+const BOT_CODE_TTL_MINUTES = 15;
+
+function generateBotConnectionCode() {
+  let code = "";
+  for (let i = 0; i < BOT_CODE_LENGTH; i++) {
+    code +=
+      BOT_CODE_ALPHABET[Math.floor(Math.random() * BOT_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+export function useBotConnection() {
+  const [data, setData] = useState<BotConnection | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const userId = useUserId();
+
+  const fetch = useCallback(async () => {
+    if (!userId) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
+    const { data: result } = await supabase
+      .from("bot_connections")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setData(result ?? null);
+    setLoading(false);
+  }, [userId]);
+
+  useEffect(() => {
+    fetch();
+  }, [fetch]);
+
+  const isConnected = !!data?.connected_at;
+  const isPending =
+    !!data &&
+    !data.connected_at &&
+    new Date(data.code_expires_at).getTime() > Date.now();
+
+  // Enquanto aguarda a confirmação do bot, verifica a cada 3s se conectou.
+  useEffect(() => {
+    if (!isPending) return;
+    const interval = setInterval(fetch, 3000);
+    return () => clearInterval(interval);
+  }, [isPending, fetch]);
+
+  const generateCode = useCallback(async () => {
+    if (!userId) return null;
+    setGenerating(true);
+    try {
+      const codeExpiresAt = new Date(
+        Date.now() + BOT_CODE_TTL_MINUTES * 60 * 1000,
+      ).toISOString();
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const payload = {
+          connection_code: generateBotConnectionCode(),
+          code_expires_at: codeExpiresAt,
+          telegram_chat_id: null,
+          connected_at: null,
+        };
+        const { data: result, error } = data
+          ? await supabase
+              .from("bot_connections")
+              .update(payload)
+              .eq("id", data.id)
+              .select()
+              .single()
+          : await supabase
+              .from("bot_connections")
+              .insert({ user_id: userId, ...payload })
+              .select()
+              .single();
+
+        if (!error && result) {
+          setData(result);
+          return result;
+        }
+        // Colisão no código único (raríssima): tenta novamente com outro código.
+        if (error && (error as any).code !== "23505") {
+          throw error;
+        }
+      }
+      return null;
+    } finally {
+      setGenerating(false);
+    }
+  }, [userId, data]);
+
+  const disconnect = useCallback(async () => {
+    if (!data) return;
+    await supabase
+      .from("bot_connections")
+      .update({ telegram_chat_id: null, connected_at: null })
+      .eq("id", data.id);
+    setData((prev) =>
+      prev ? { ...prev, telegram_chat_id: null, connected_at: null } : prev,
+    );
+  }, [data]);
+
+  return {
+    data,
+    loading,
+    generating,
+    isConnected,
+    isPending,
+    generateCode,
+    disconnect,
     refetch: fetch,
   };
 }
