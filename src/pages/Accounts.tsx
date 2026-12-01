@@ -255,6 +255,20 @@ export default function Accounts() {
               Importar Extrato (OFX/CSV)
             </Button>
 
+            <Button
+              size="sm"
+              variant="outline"
+              disabled
+              title="Integração automática via Open Finance estará disponível em breve"
+              className="text-xs h-9 font-semibold border-border/60 opacity-75 cursor-not-allowed gap-1.5"
+            >
+              <Landmark className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>Open Finance</span>
+              <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide rounded-full bg-primary/15 text-primary">
+                Em breve
+              </span>
+            </Button>
+
             <Dialog
               open={dialogOpen}
               onOpenChange={(open) => {
