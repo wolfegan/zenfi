@@ -198,6 +198,7 @@ export interface Account {
   name: string;
   type: "checking" | "savings" | "cash" | "other";
   balance: number;
+  currency?: string;
   color: string;
   created_at: number;
 }

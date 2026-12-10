@@ -1,4 +1,4 @@
-import { DashboardLayout, openTransfer } from "@/components/DashboardLayout";
+import { DashboardLayout, openTransfer, openCurrencyConverter } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -56,8 +56,16 @@ import {
   Sparkles,
   CreditCard,
   Layers,
+  Globe,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  SUPPORTED_CURRENCIES,
+  convertCurrency,
+  fetchExchangeRates,
+  formatCurrencyValue,
+  getCurrencyMeta,
+} from "@/lib/currency";
 import { useNavigate } from "react-router";
 import { demoAccounts } from "@/lib/demo-data";
 import { toast } from "sonner";
@@ -145,8 +153,10 @@ export default function Accounts() {
     name: "",
     type: "checking",
     balance: "",
+    currency: "BRL",
     color: "#0a0a0a",
   });
+  const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
 
   const colorOptions = [
     "#0a0a0a", // Preto C6 / Dark
@@ -184,6 +194,17 @@ export default function Accounts() {
 
   const useDemo = !!user?.is_anonymous;
   const accounts = useDemo ? demoAccounts : (realAccounts || []);
+  const hasForeignCurrency = accounts.some(
+    (a: any) => (a.currency || "BRL").toUpperCase() !== "BRL",
+  );
+
+  useEffect(() => {
+    if (hasForeignCurrency && !fxRates) {
+      fetchExchangeRates("BRL")
+        .then((res) => setFxRates(res.rates))
+        .catch(() => {});
+    }
+  }, [hasForeignCurrency, fxRates]);
 
   if (isLoading) return null;
   if (!isAuthenticated) {
@@ -192,17 +213,24 @@ export default function Accounts() {
   }
 
   const resetForm = () => {
-    setForm({ name: "", type: "checking", balance: "", color: "#0a0a0a" });
+    setForm({ name: "", type: "checking", balance: "", currency: "BRL", color: "#0a0a0a" });
     setPresetCategoryTab("bank");
   };
 
-  const totalBalance = accounts.reduce((s: number, a: any) => s + (a.balance || 0), 0);
+  const toBRL = (acc: any) => {
+    const cur = (acc.currency || "BRL").toUpperCase();
+    const bal = acc.balance || 0;
+    if (cur === "BRL" || !fxRates) return bal;
+    return convertCurrency(bal, cur, "BRL", fxRates) || bal;
+  };
+
+  const totalBalance = accounts.reduce((s: number, a: any) => s + toBRL(a), 0);
   const bankBalance = accounts
     .filter((a: any) => !isBenefitType(a.type, a.name))
-    .reduce((s: number, a: any) => s + (a.balance || 0), 0);
+    .reduce((s: number, a: any) => s + toBRL(a), 0);
   const benefitBalance = accounts
     .filter((a: any) => isBenefitType(a.type, a.name))
-    .reduce((s: number, a: any) => s + (a.balance || 0), 0);
+    .reduce((s: number, a: any) => s + toBRL(a), 0);
 
   const filteredAccounts = accounts.filter((a: any) => {
     if (filterTab === "bank") return !isBenefitType(a.type, a.name);
@@ -253,6 +281,16 @@ export default function Accounts() {
             >
               <FileText className="w-3.5 h-3.5 mr-1.5 text-primary" />
               Importar Extrato (OFX/CSV)
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openCurrencyConverter}
+              className="text-xs h-9 font-semibold border-indigo-500/30 bg-indigo-500/10 text-indigo-900 dark:text-indigo-300 hover:bg-indigo-500/20"
+            >
+              <Globe className="w-3.5 h-3.5 mr-1.5 text-indigo-500" />
+              Cotação & Simulador
             </Button>
 
             <Button
@@ -433,16 +471,38 @@ export default function Accounts() {
                     </Select>
                   </div>
 
-                  {/* Saldo Atual */}
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1.5 block font-semibold">
-                      Saldo Atual do Cartão / Conta *
-                    </label>
-                    <BRLCurrencyInput
-                      value={form.balance}
-                      onChangeValue={(val) => setForm({ ...form, balance: val })}
-                      placeholder="R$ 0,00"
-                    />
+                  {/* Saldo Atual + Moeda */}
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="col-span-2">
+                      <label className="text-xs text-muted-foreground mb-1.5 block font-semibold">
+                        Saldo Atual do Cartão / Conta *
+                      </label>
+                      <BRLCurrencyInput
+                        value={form.balance}
+                        onChangeValue={(val) => setForm({ ...form, balance: val })}
+                        placeholder="0,00"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1.5 block font-semibold">
+                        Moeda
+                      </label>
+                      <Select
+                        value={form.currency}
+                        onValueChange={(v) => setForm({ ...form, currency: v })}
+                      >
+                        <SelectTrigger className="text-xs h-9 rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SUPPORTED_CURRENCIES.map((c) => (
+                            <SelectItem key={c.code} value={c.code} className="text-xs">
+                              {c.flag} {c.code}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
 
                   {/* Cor */}
@@ -509,6 +569,7 @@ export default function Accounts() {
                           name: form.name,
                           type: form.type as any,
                           balance: balanceVal,
+                          currency: form.currency || "BRL",
                           color: form.color,
                         };
                         if (!useDemo) {
@@ -693,6 +754,7 @@ export default function Accounts() {
                               name: acc.name,
                               type: acc.type,
                               balance: formatCurrencyInput(acc.balance),
+                              currency: (acc.currency || "BRL").toUpperCase(),
                               color: acc.color,
                             });
                             setDialogOpen(true);
@@ -717,12 +779,26 @@ export default function Accounts() {
                     </div>
 
                     <div className="mt-2">
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block mb-0.5">
-                        Saldo Disponível
-                      </span>
+                      <div className="flex items-center justify-between mb-0.5">
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
+                          Saldo Disponível
+                        </span>
+                        {(acc.currency || "BRL").toUpperCase() !== "BRL" && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                            {getCurrencyMeta(acc.currency).flag} {(acc.currency || "BRL").toUpperCase()}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-2xl font-bold tracking-tight tabular-nums">
-                        {formatCurrency(acc.balance)}
+                        <PrivacyValue>
+                          {formatCurrencyValue(acc.balance, acc.currency || "BRL")}
+                        </PrivacyValue>
                       </p>
+                      {(acc.currency || "BRL").toUpperCase() !== "BRL" && fxRates && (
+                        <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                          ≈ {formatCurrency(toBRL(acc))} na cotação de hoje
+                        </p>
+                      )}
                     </div>
                   </div>
                 </motion.div>

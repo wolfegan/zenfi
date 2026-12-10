@@ -1761,6 +1761,16 @@ export function useGoals() {
 // Accounts
 // =============================================================================
 
+function getLocalAccountCurrency(id: string): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return localStorage.getItem(`zenfi_acc_currency_${id}`) || undefined;
+}
+
+function setLocalAccountCurrency(id: string, currency?: string) {
+  if (typeof window === "undefined" || !id || !currency) return;
+  localStorage.setItem(`zenfi_acc_currency_${id}`, currency);
+}
+
 export function useAccounts() {
   const [data, setData] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1778,7 +1788,12 @@ export function useAccounts() {
       .select("*")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
-    setData(result ?? []);
+    setData(
+      (result ?? []).map((a: any) => ({
+        ...a,
+        currency: a.currency || getLocalAccountCurrency(a.id) || "BRL",
+      })),
+    );
     setLoading(false);
   }, [userId]);
 
@@ -1798,15 +1813,29 @@ export function useAccounts() {
   const create = useCallback(
     async (acc: Omit<Account, "id" | "user_id" | "created_at">) => {
       if (!userId) return null;
+      const desiredCurrency = acc.currency || "BRL";
       let { data: result, error } = await supabase
         .from("accounts")
         .insert({ user_id: userId, ...acc })
         .select()
         .single();
 
+      // Fallback se a coluna currency ainda não existir no Supabase
+      if (error && (error.code === "42703" || error.code === "PGRST204" || error.message?.includes("currency"))) {
+        const { currency: _c, ...withoutCurrency } = acc as any;
+        const retry = await supabase
+          .from("accounts")
+          .insert({ user_id: userId, ...withoutCurrency })
+          .select()
+          .single();
+        result = retry.data;
+        error = retry.error;
+      }
+
       // Se o banco Supabase tiver a constraint antiga CHECK (type IN ('checking', 'savings', 'cash', 'other'))
       if (error && (error.code === "23514" || error.message?.includes("accounts_type_check"))) {
-        const fallbackAcc = { ...acc, type: "other" as const };
+        const { currency: _c, ...withoutCurrency } = acc as any;
+        const fallbackAcc = { ...withoutCurrency, type: "other" as const };
         const { data: retryResult, error: retryError } = await supabase
           .from("accounts")
           .insert({ user_id: userId, ...fallbackAcc })
@@ -1818,7 +1847,10 @@ export function useAccounts() {
         console.error("Erro ao criar conta:", error);
       }
 
-      if (result) setData((prev) => [result, ...prev]);
+      if (result) {
+        setLocalAccountCurrency(result.id, desiredCurrency);
+        setData((prev) => [{ ...result, currency: desiredCurrency }, ...prev]);
+      }
       return result;
     },
     [userId],
@@ -1829,10 +1861,22 @@ export function useAccounts() {
       id: string,
       updates: Partial<Omit<Account, "id" | "user_id" | "created_at">>,
     ) => {
+      if (updates.currency) setLocalAccountCurrency(id, updates.currency);
       let { error } = await supabase.from("accounts").update(updates).eq("id", id);
 
+      if (error && (error.code === "42703" || error.code === "PGRST204" || error.message?.includes("currency"))) {
+        const { currency: _c, ...withoutCurrency } = updates as any;
+        if (Object.keys(withoutCurrency).length > 0) {
+          const retry = await supabase.from("accounts").update(withoutCurrency).eq("id", id);
+          error = retry.error;
+        } else {
+          error = null;
+        }
+      }
+
       if (error && (error.code === "23514" || error.message?.includes("accounts_type_check"))) {
-        const fallbackUpdates = { ...updates, type: "other" as const };
+        const { currency: _c, ...withoutCurrency } = updates as any;
+        const fallbackUpdates = { ...withoutCurrency, type: "other" as const };
         const { error: retryError } = await supabase
           .from("accounts")
           .update(fallbackUpdates)

@@ -31,6 +31,7 @@ import {
   ArrowLeftRight,
   Eye,
   EyeOff,
+  Globe,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -47,6 +48,7 @@ import { PurchaseSimulatorModal } from "@/components/PurchaseSimulatorModal";
 import { FinancialCalendarModal } from "@/components/FinancialCalendarModal";
 import { SubscriptionsModal } from "@/components/SubscriptionsModal";
 import { TransferModal } from "@/components/TransferModal";
+import { CurrencyConverterModal } from "@/components/CurrencyConverterModal";
 
 export function openCalculator() {
   window.dispatchEvent(new CustomEvent("zenfi:open-calculator"));
@@ -70,6 +72,10 @@ export function openTransfer() {
 
 export function openQuickTransaction() {
   window.dispatchEvent(new CustomEvent("zenfi:open-quick-transaction"));
+}
+
+export function openCurrencyConverter() {
+  window.dispatchEvent(new CustomEvent("zenfi:open-currency"));
 }
 
 const navItems = [
@@ -128,6 +134,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [subsModalOpen, setSubsModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
 
   const { isDark: darkMode, toggleTheme } = useTheme();
   const { hideBalance, toggleHideBalance } = usePrivacy();
@@ -140,6 +147,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const handleOpenSub = () => setSubsModalOpen(true);
     const handleOpenTrf = () => setTransferModalOpen(true);
     const handleOpenQuick = () => setQuickModalOpen(true);
+    const handleOpenCurrency = () => setCurrencyModalOpen(true);
 
     window.addEventListener("zenfi:open-calculator", handleOpenCalc);
     window.addEventListener("zenfi:open-simulator", handleOpenSim);
@@ -147,6 +155,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     window.addEventListener("zenfi:open-subscriptions", handleOpenSub);
     window.addEventListener("zenfi:open-transfer", handleOpenTrf);
     window.addEventListener("zenfi:open-quick-transaction", handleOpenQuick);
+    window.addEventListener("zenfi:open-currency", handleOpenCurrency);
 
     return () => {
       window.removeEventListener("zenfi:open-calculator", handleOpenCalc);
@@ -155,6 +164,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       window.removeEventListener("zenfi:open-subscriptions", handleOpenSub);
       window.removeEventListener("zenfi:open-transfer", handleOpenTrf);
       window.removeEventListener("zenfi:open-quick-transaction", handleOpenQuick);
+      window.removeEventListener("zenfi:open-currency", handleOpenCurrency);
     };
   }, []);
 
@@ -279,6 +289,17 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         >
           <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
           <span>Simular Compras Futuras</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setSidebarOpen(false);
+            setCurrencyModalOpen(true);
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all font-medium"
+        >
+          <Globe className="w-4 h-4 text-indigo-500 shrink-0" />
+          <span>Conversor de Moedas</span>
         </button>
       </nav>
 
@@ -540,6 +561,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <FinancialCalendarModal open={calendarModalOpen} onOpenChange={setCalendarModalOpen} />
       <SubscriptionsModal open={subsModalOpen} onOpenChange={setSubsModalOpen} />
       <TransferModal open={transferModalOpen} onOpenChange={setTransferModalOpen} />
+      <CurrencyConverterModal open={currencyModalOpen} onOpenChange={setCurrencyModalOpen} />
     </div>
   );
 }
