@@ -20,6 +20,14 @@ export function getStoredTheme(): ThemeMode {
   return "light";
 }
 
+export function syncThemeColorMeta(theme: ThemeMode) {
+  if (typeof document === "undefined") return;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", theme === "dark" ? "#0d2a1e" : "#fbfaf5");
+  }
+}
+
 export function setStoredTheme(theme: ThemeMode) {
   if (typeof window === "undefined") return;
   try {
@@ -34,6 +42,7 @@ export function setStoredTheme(theme: ThemeMode) {
     document.documentElement.classList.remove("dark");
   }
 
+  syncThemeColorMeta(theme);
   window.dispatchEvent(new CustomEvent("zenfi:theme-change", { detail: theme }));
 }
 
@@ -48,6 +57,7 @@ export function useTheme() {
     } else {
       document.documentElement.classList.remove("dark");
     }
+    syncThemeColorMeta(current);
     setThemeState(current);
 
     const handleThemeChange = (e: Event) => {

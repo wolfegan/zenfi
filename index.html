@@ -6,21 +6,30 @@
       (function() {
         try {
           var t = localStorage.getItem("zenfi_theme");
-          if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          var isDark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (isDark) {
             document.documentElement.classList.add("dark");
           } else {
             document.documentElement.classList.remove("dark");
           }
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", isDark ? "#0d2a1e" : "#fbfaf5");
         } catch (e) {}
       })();
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/png" href="/favicon-2.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon-1.png" />
     <link rel="apple-touch-icon" href="/favicon-1.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zenfi" />
+    <meta name="format-detection" content="telephone=no" />
     <title>Zenfi — Dinheiro em ordem. Vida mais leve.</title>
     <meta name="description" content="Organize contas, cartões, orçamentos e metas em um só lugar. O Zenfi transforma sua vida financeira em decisões simples." />
-    <meta name="theme-color" content="#173B2C" />
+    <meta name="theme-color" content="#fbfaf5" />
     <meta property="og:title" content="Zenfi — Dinheiro em ordem. Vida mais leve." />
     <meta property="og:description" content="Clareza para hoje. Fôlego para amanhã. Organize sua vida financeira com o Zenfi." />
     <meta property="og:image" content="/og-zenfi.png" />

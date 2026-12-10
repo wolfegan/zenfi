@@ -538,3 +538,28 @@ input[type="number"] {
 .page-enter {
   animation: fadeSlideUp 0.35s ease-out both;
 }
+
+/* ====================================================
+   iOS PWA Polish (Safe Area, Tap & Input Zoom Fix)
+   ==================================================== */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}

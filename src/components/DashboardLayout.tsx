@@ -49,6 +49,7 @@ import { FinancialCalendarModal } from "@/components/FinancialCalendarModal";
 import { SubscriptionsModal } from "@/components/SubscriptionsModal";
 import { TransferModal } from "@/components/TransferModal";
 import { CurrencyConverterModal } from "@/components/CurrencyConverterModal";
+import { IOSInstallBanner } from "@/components/IOSInstallBanner";
 
 export function openCalculator() {
   window.dispatchEvent(new CustomEvent("zenfi:open-calculator"));
@@ -420,7 +421,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             animate={{ x: 0 }}
             exit={{ x: -240 }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="lg:hidden fixed inset-y-0 left-0 z-50 w-60 border-r bg-sidebar"
+            className="lg:hidden fixed inset-y-0 left-0 z-50 w-60 border-r bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
           >
             <SidebarContent />
           </motion.aside>
@@ -430,64 +431,67 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 lg:ml-60">
         {/* Top bar — mobile only */}
-        <header className="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 h-14 border-b bg-background/90 backdrop-blur-md">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <img
-              src="/favicon-2.png"
-              alt="Zenfi"
-              className="w-7 h-7 rounded-lg object-cover"
-            />
-            <span className="text-sm font-semibold">Zenfi</span>
-          </Link>
-          <div className="ml-auto flex items-center gap-1.5">
-            <button
-              onClick={() => setCalcModalOpen(true)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-emerald-600 dark:text-emerald-400"
-              title="Calculadora"
+        <header className="lg:hidden sticky top-0 z-20 border-b bg-background/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+          <div className="flex items-center gap-3 px-4 h-14">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => setSidebarOpen(true)}
             >
-              <Calculator className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setSimulatorModalOpen(true)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-amber-500"
-              title="Simulador de Compras"
-            >
-              <Sparkles className="w-4 h-4" />
-            </button>
-            <button
-              onClick={toggleHideBalance}
-              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
-              title={hideBalance ? "Mostrar saldos" : "Ocultar saldos"}
-            >
-              {hideBalance ? (
-                <EyeOff className="w-4 h-4 text-primary" />
-              ) : (
-                <Eye className="w-4 h-4 text-muted-foreground" />
-              )}
-            </button>
-            <button
-              onClick={toggleTheme}
-              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
-            >
-              {darkMode ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
+              <Menu className="h-4 w-4" />
+            </Button>
+            <Link to="/dashboard" className="flex items-center gap-2">
+              <img
+                src="/favicon-2.png"
+                alt="Zenfi"
+                className="w-7 h-7 rounded-lg object-cover"
+              />
+              <span className="text-sm font-semibold">Zenfi</span>
+            </Link>
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                onClick={() => setCalcModalOpen(true)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-emerald-600 dark:text-emerald-400"
+                title="Calculadora"
+              >
+                <Calculator className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setSimulatorModalOpen(true)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors text-amber-500"
+                title="Simulador de Compras"
+              >
+                <Sparkles className="w-4 h-4" />
+              </button>
+              <button
+                onClick={toggleHideBalance}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
+                title={hideBalance ? "Mostrar saldos" : "Ocultar saldos"}
+              >
+                {hideBalance ? (
+                  <EyeOff className="w-4 h-4 text-primary" />
+                ) : (
+                  <Eye className="w-4 h-4 text-muted-foreground" />
+                )}
+              </button>
+              <button
+                onClick={toggleTheme}
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-secondary transition-colors"
+              >
+                {darkMode ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 px-4 py-5 sm:px-8 sm:py-8 pb-24 sm:pb-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 py-5 sm:px-8 sm:py-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-7xl w-full mx-auto">
+          <IOSInstallBanner />
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}
@@ -499,7 +503,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border/80 px-2 py-1.5 flex items-center justify-around shadow-lg">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border/80 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg">
           <Link
             to="/dashboard"
             className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl text-[10px] font-medium transition-colors ${
