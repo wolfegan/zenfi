@@ -11,5 +11,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["./**/*.ts", "../api/**/*.ts", "../src/lib/credit-card.ts", "../src/lib/transaction.ts"]
+  "include": ["./**/*.ts", "../api/**/*.ts", "../src/lib/credit-card.ts", "../src/lib/transaction.ts", "../src/lib/currency.ts"]
 }

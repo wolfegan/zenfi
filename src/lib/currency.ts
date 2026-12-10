@@ -214,7 +214,7 @@ export function calculateFxPerformance(params: {
     return {
       isForeign: true,
       currentRate: null,
-      currentBrlValue: balance,
+      currentBrlValue: costBrlValue ?? balance,
       costBrlValue,
       gainBrl: null,
       gainPct: null,
@@ -226,7 +226,7 @@ export function calculateFxPerformance(params: {
     return {
       isForeign: true,
       currentRate: null,
-      currentBrlValue: balance,
+      currentBrlValue: costBrlValue ?? balance,
       costBrlValue,
       gainBrl: null,
       gainPct: null,

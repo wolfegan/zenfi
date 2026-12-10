@@ -77,4 +77,14 @@ test("calculateFxPerformance trata BRL e conta sem cotação de entrada", () => 
   assert.equal(noEntry.isForeign, true);
   assert.equal(noEntry.currentBrlValue, 50);
   assert.equal(noEntry.gainBrl, null);
+
+  const offlineFallback = calculateFxPerformance({
+    balance: 1.4,
+    currency: "USD",
+    entryRate: 5.6886,
+    rates: null,
+  });
+  assert.equal(offlineFallback.isForeign, true);
+  assert.ok(Math.abs(offlineFallback.currentBrlValue - 1.4 * 5.6886) < 1e-6);
+  assert.equal(offlineFallback.gainBrl, null);
 });

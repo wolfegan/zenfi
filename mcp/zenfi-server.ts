@@ -19,6 +19,7 @@ import {
   currentBillMonth,
 } from "../src/lib/credit-card.js";
 import { isInternalMovement } from "../src/lib/transaction.js";
+import { calculateFxPerformance, fetchExchangeRates } from "../src/lib/currency.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -238,6 +239,58 @@ async function loadCards(s: ZenfiSession) {
   });
 }
 
+async function enrichAccounts(rows: Row[]) {
+  const hasForeign = rows.some((r) => (r.currency || "BRL").toUpperCase() !== "BRL");
+  let rates: Record<string, number> | null = null;
+  let fxSource: string | null = null;
+
+  if (hasForeign) {
+    try {
+      const fxRes = await fetchExchangeRates("BRL");
+      rates = fxRes.rates;
+      fxSource = fxRes.source;
+    } catch {
+      rates = null;
+      fxSource = null;
+    }
+  }
+
+  let hasTrackedFx = false;
+  let totalFxGain = 0;
+
+  const accounts = rows.map((r: Row) => {
+    const cur = (r.currency || "BRL").toUpperCase();
+    const entryRate = r.exchange_rate != null ? Number(r.exchange_rate) : null;
+    const fx = calculateFxPerformance({
+      balance: Number(r.balance),
+      currency: cur,
+      entryRate,
+      rates,
+    });
+    if (fx.gainBrl !== null) {
+      hasTrackedFx = true;
+      totalFxGain += fx.gainBrl;
+    }
+    return {
+      id: r.id,
+      name: r.name,
+      type: r.type,
+      balance: Number(r.balance),
+      currency: cur,
+      exchange_rate: entryRate,
+      current_rate: fx.currentRate != null ? Math.round(fx.currentRate * 10000) / 10000 : null,
+      balance_brl: round2(fx.currentBrlValue),
+      fx_gain_brl: fx.gainBrl !== null ? round2(fx.gainBrl) : null,
+      fx_gain_pct: fx.gainPct !== null ? round2(fx.gainPct) : null,
+      color: r.color,
+    };
+  });
+
+  const totalBrl = round2(accounts.reduce((s, a) => s + a.balance_brl, 0));
+  const totalFxGainBrl = hasTrackedFx ? round2(totalFxGain) : null;
+  return { accounts, totalBrl, totalFxGainBrl, fxSource };
+}
+
 async function monthlySummary(s: ZenfiSession, month: string) {
   const [txRes, catRes, budRes] = await Promise.all([
     s.supabase.from("transactions").select("*").eq("user_id", s.userId).like("date", `${month}%`),
@@ -392,8 +445,12 @@ export function createZenfiServer(): McpServer {
       const goalList = must(goals, "Metas") ?? [];
       const cards = await loadCards(s);
       const summary = await monthlySummary(s, m);
+      const {
+        accounts: enrichedAccounts,
+        totalBrl: totalAccounts,
+        totalFxGainBrl,
+      } = await enrichAccounts(accounts);
 
-      const totalAccounts = round2(accounts.reduce((a: number, x: Row) => a + Number(x.balance), 0));
       const totalInvest = round2(investments.reduce((a: number, x: Row) => a + Number(x.current_value), 0));
       const totalCards = round2(cards.reduce((a, c) => a + c.used, 0));
       const debtsStandalone = round2(
@@ -409,10 +466,11 @@ export function createZenfiServer(): McpServer {
         saldo_total_formatado: brl(totalAccounts),
         patrimonio_liquido: netWorth,
         patrimonio_liquido_formatado: brl(netWorth),
+        ...(totalFxGainBrl !== null ? { variacao_cambial_brl: totalFxGainBrl } : {}),
         investimentos_valor_atual: totalInvest,
         cartoes_limite_usado: totalCards,
         dividas_fora_do_cartao: debtsStandalone,
-        contas: accounts.map((a: Row) => ({ id: a.id, name: a.name, type: a.type, balance: Number(a.balance) })),
+        contas: enrichedAccounts.map(({ color: _color, ...rest }) => rest),
         mes: {
           receitas: summary.total_income,
           despesas: summary.total_expenses,
@@ -444,7 +502,8 @@ export function createZenfiServer(): McpServer {
     "list_accounts",
     {
       title: "Listar contas",
-      description: "Lista contas bancárias, carteiras e cartões benefício (VR, VA, VT, Flex...) com saldo atual e IDs.",
+      description:
+        "Lista contas bancárias, carteiras e cartões benefício (VR, VA, VT, Flex...) com saldo atual, moeda, cotação e total consolidado em BRL.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -453,9 +512,13 @@ export function createZenfiServer(): McpServer {
         await s.supabase.from("accounts").select("*").eq("user_id", s.userId).order("created_at"),
         "Contas",
       ) ?? [];
+      const { accounts, totalBrl, totalFxGainBrl, fxSource } = await enrichAccounts(rows);
       return {
-        total: round2(rows.reduce((a: number, r: Row) => a + Number(r.balance), 0)),
-        accounts: rows.map((r: Row) => ({ id: r.id, name: r.name, type: r.type, balance: Number(r.balance), color: r.color })),
+        total: totalBrl,
+        total_brl: totalBrl,
+        variacao_cambial_brl: totalFxGainBrl,
+        fx_source: fxSource,
+        accounts,
       };
     }),
   );
