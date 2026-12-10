@@ -89,6 +89,11 @@ import {
 } from "@/lib/demo-data";
 import { toast } from "sonner";
 import { OnboardingModal } from "@/components/OnboardingModal";
+import {
+  calculateFxPerformance,
+  fetchExchangeRates,
+  formatCurrencyValue,
+} from "@/lib/currency";
 
 function cardDaysUntil(dateStr: string): number {
   const d = new Date(dateStr + "T00:00:00");
@@ -481,6 +486,7 @@ export default function Dashboard() {
   const [ofxOpen, setOfxOpen] = useState(false);
   const [payBillOpen, setPayBillOpen] = useState(false);
   const [payingBill, setPayingBill] = useState<any>(null);
+  const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
   const useDemo = !!user?.is_anonymous;
 
   const summary = useDemo ? demoMonthlySummary() : (realSummary ?? undefined);
@@ -493,6 +499,18 @@ export default function Dashboard() {
   const creditCards = useDemo
     ? demoCardList.map((c: any) => ({ ...c, ...computeCardStats(c, c.bills) }))
     : (realCreditCards ?? []);
+
+  const hasForeignCurrency = accounts.some(
+    (a: any) => (a.currency || "BRL").toUpperCase() !== "BRL",
+  );
+
+  useEffect(() => {
+    if (hasForeignCurrency && !fxRates) {
+      fetchExchangeRates("BRL")
+        .then((res) => setFxRates(res.rates))
+        .catch(() => {});
+    }
+  }, [hasForeignCurrency, fxRates]);
 
   useDebtNotifications(debts);
 
@@ -518,10 +536,27 @@ export default function Dashboard() {
     localStorage.setItem("onboarding-dismissed", "true");
   };
 
+  const accountFx = (acc: any) =>
+    calculateFxPerformance({
+      balance: acc.balance || 0,
+      currency: acc.currency,
+      entryRate: acc.exchange_rate,
+      rates: fxRates,
+    });
+
   const totalAccountsBalance = accounts.reduce(
-    (s: number, a: any) => s + a.balance,
+    (s: number, a: any) => s + accountFx(a).currentBrlValue,
     0,
   );
+  let hasTrackedFx = false;
+  const totalFxGainBrl = accounts.reduce((s: number, a: any) => {
+    const fx = accountFx(a);
+    if (fx.gainBrl !== null) {
+      hasTrackedFx = true;
+      return s + fx.gainBrl;
+    }
+    return s;
+  }, 0);
   // Para o patrimônio, dívidas que são pagas via fatura de cartão não entram
   // de novo (o valor já aparece no cartão) — evita contagem dupla.
   const totalDebtsStandalone = debts
@@ -880,13 +915,28 @@ export default function Dashboard() {
               </div>
 
               {/* Patrimônio Líquido Subtext */}
-              <div className="flex items-center gap-3 text-xs text-muted-foreground pt-0.5">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-0.5">
                 <span className="flex items-center gap-1.5 font-medium">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
                   Patrimônio Líquido: <strong className="text-foreground">{formatCurrency(netWorth)}</strong>
                 </span>
                 <span>·</span>
                 <span>{accounts.length} conta(s) ativa(s)</span>
+                {hasTrackedFx && fxRates && Math.abs(totalFxGainBrl) >= 0.005 && (
+                  <>
+                    <span>·</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                        totalFxGainBrl >= 0
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                      }`}
+                    >
+                      Câmbio: {totalFxGainBrl >= 0 ? "+" : "-"}
+                      {formatCurrency(Math.abs(totalFxGainBrl))}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -923,7 +973,9 @@ export default function Dashboard() {
                       </div>
                       <span className="truncate max-w-[80px]">{acc.name}</span>
                       <span className="text-foreground font-bold tabular-nums">
-                        {formatCurrency(acc.balance)}
+                        <PrivacyValue>
+                          {formatCurrencyValue(acc.balance, acc.currency || "BRL")}
+                        </PrivacyValue>
                       </span>
                     </div>
                   ))}
@@ -1298,38 +1350,62 @@ export default function Dashboard() {
 
               {accounts && accounts.length > 0 ? (
                 <div className="space-y-3">
-                  {accounts.map((acc: any) => (
-                    <div
-                      key={acc.id}
-                      className="p-3 rounded-xl border border-border/60 bg-background flex items-center justify-between gap-3 hover:border-primary/40 transition-all"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-2xs"
-                          style={{ backgroundColor: acc.color }}
-                        >
-                          <BankLogo bankKeyOrName={acc.name} type={acc.type} className="w-4 h-4 text-white" />
+                  {accounts.map((acc: any) => {
+                    const fx = accountFx(acc);
+                    const cur = (acc.currency || "BRL").toUpperCase();
+                    return (
+                      <div
+                        key={acc.id}
+                        className="p-3 rounded-xl border border-border/60 bg-background flex items-center justify-between gap-3 hover:border-primary/40 transition-all"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-2xs"
+                            style={{ backgroundColor: acc.color }}
+                          >
+                            <BankLogo bankKeyOrName={acc.name} type={acc.type} className="w-4 h-4 text-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold truncate">{acc.name}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {acc.type === "checking"
+                                ? "Conta Corrente"
+                                : acc.type === "savings"
+                                  ? "Poupança"
+                                  : acc.type?.startsWith("benefit_")
+                                    ? "Vale / Benefício"
+                                    : "Conta Bancária"}
+                              {fx.isForeign && ` · ${cur}`}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold truncate">{acc.name}</p>
-                          <p className="text-[10px] text-muted-foreground truncate">
-                            {acc.type === "checking"
-                              ? "Conta Corrente"
-                              : acc.type === "savings"
-                                ? "Poupança"
-                                : acc.type?.startsWith("benefit_")
-                                  ? "Vale / Benefício"
-                                  : "Conta Bancária"}
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-bold tabular-nums">
+                            <PrivacyValue>
+                              {formatCurrencyValue(acc.balance, cur)}
+                            </PrivacyValue>
                           </p>
+                          {fx.isForeign && fx.currentRate && (
+                            <p className="text-[10px] text-muted-foreground tabular-nums flex items-center justify-end gap-1">
+                              <span>≈ {formatCurrency(fx.currentBrlValue)}</span>
+                              {fx.gainPct !== null && (
+                                <span
+                                  className={`font-bold ${
+                                    fx.gainPct >= 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-rose-600 dark:text-rose-400"
+                                  }`}
+                                >
+                                  ({fx.gainPct >= 0 ? "+" : ""}
+                                  {fx.gainPct.toFixed(1)}%)
+                                </span>
+                              )}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-xs font-bold tabular-nums">
-                          {formatCurrency(acc.balance)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-6 text-xs text-muted-foreground">

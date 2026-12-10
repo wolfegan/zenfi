@@ -1771,6 +1771,33 @@ function setLocalAccountCurrency(id: string, currency?: string) {
   localStorage.setItem(`zenfi_acc_currency_${id}`, currency);
 }
 
+function getLocalAccountExchangeRate(id: string): number | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(`zenfi_acc_fx_rate_${id}`);
+  if (!raw) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+function setLocalAccountExchangeRate(id: string, rate?: number | null) {
+  if (typeof window === "undefined" || !id) return;
+  if (rate == null || !Number.isFinite(rate) || rate <= 0) {
+    localStorage.removeItem(`zenfi_acc_fx_rate_${id}`);
+  } else {
+    localStorage.setItem(`zenfi_acc_fx_rate_${id}`, String(rate));
+  }
+}
+
+function isMissingFxColumnError(error: any): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    !!error.message?.includes("currency") ||
+    !!error.message?.includes("exchange_rate")
+  );
+}
+
 export function useAccounts() {
   const [data, setData] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1792,6 +1819,7 @@ export function useAccounts() {
       (result ?? []).map((a: any) => ({
         ...a,
         currency: a.currency || getLocalAccountCurrency(a.id) || "BRL",
+        exchange_rate: a.exchange_rate ?? getLocalAccountExchangeRate(a.id) ?? null,
       })),
     );
     setLoading(false);
@@ -1814,18 +1842,19 @@ export function useAccounts() {
     async (acc: Omit<Account, "id" | "user_id" | "created_at">) => {
       if (!userId) return null;
       const desiredCurrency = acc.currency || "BRL";
+      const desiredRate = desiredCurrency === "BRL" ? null : (acc.exchange_rate ?? null);
       let { data: result, error } = await supabase
         .from("accounts")
         .insert({ user_id: userId, ...acc })
         .select()
         .single();
 
-      // Fallback se a coluna currency ainda não existir no Supabase
-      if (error && (error.code === "42703" || error.code === "PGRST204" || error.message?.includes("currency"))) {
-        const { currency: _c, ...withoutCurrency } = acc as any;
+      // Fallback se as colunas currency / exchange_rate ainda não existirem no Supabase
+      if (isMissingFxColumnError(error)) {
+        const { currency: _c, exchange_rate: _r, ...withoutFx } = acc as any;
         const retry = await supabase
           .from("accounts")
-          .insert({ user_id: userId, ...withoutCurrency })
+          .insert({ user_id: userId, ...withoutFx })
           .select()
           .single();
         result = retry.data;
@@ -1834,8 +1863,8 @@ export function useAccounts() {
 
       // Se o banco Supabase tiver a constraint antiga CHECK (type IN ('checking', 'savings', 'cash', 'other'))
       if (error && (error.code === "23514" || error.message?.includes("accounts_type_check"))) {
-        const { currency: _c, ...withoutCurrency } = acc as any;
-        const fallbackAcc = { ...withoutCurrency, type: "other" as const };
+        const { currency: _c, exchange_rate: _r, ...withoutFx } = acc as any;
+        const fallbackAcc = { ...withoutFx, type: "other" as const };
         const { data: retryResult, error: retryError } = await supabase
           .from("accounts")
           .insert({ user_id: userId, ...fallbackAcc })
@@ -1849,7 +1878,11 @@ export function useAccounts() {
 
       if (result) {
         setLocalAccountCurrency(result.id, desiredCurrency);
-        setData((prev) => [{ ...result, currency: desiredCurrency }, ...prev]);
+        setLocalAccountExchangeRate(result.id, desiredRate);
+        setData((prev) => [
+          { ...result, currency: desiredCurrency, exchange_rate: desiredRate },
+          ...prev,
+        ]);
       }
       return result;
     },
@@ -1862,12 +1895,17 @@ export function useAccounts() {
       updates: Partial<Omit<Account, "id" | "user_id" | "created_at">>,
     ) => {
       if (updates.currency) setLocalAccountCurrency(id, updates.currency);
+      if (updates.currency === "BRL") {
+        setLocalAccountExchangeRate(id, null);
+      } else if ("exchange_rate" in updates) {
+        setLocalAccountExchangeRate(id, updates.exchange_rate ?? null);
+      }
       let { error } = await supabase.from("accounts").update(updates).eq("id", id);
 
-      if (error && (error.code === "42703" || error.code === "PGRST204" || error.message?.includes("currency"))) {
-        const { currency: _c, ...withoutCurrency } = updates as any;
-        if (Object.keys(withoutCurrency).length > 0) {
-          const retry = await supabase.from("accounts").update(withoutCurrency).eq("id", id);
+      if (isMissingFxColumnError(error)) {
+        const { currency: _c, exchange_rate: _r, ...withoutFx } = updates as any;
+        if (Object.keys(withoutFx).length > 0) {
+          const retry = await supabase.from("accounts").update(withoutFx).eq("id", id);
           error = retry.error;
         } else {
           error = null;
@@ -1875,8 +1913,8 @@ export function useAccounts() {
       }
 
       if (error && (error.code === "23514" || error.message?.includes("accounts_type_check"))) {
-        const { currency: _c, ...withoutCurrency } = updates as any;
-        const fallbackUpdates = { ...withoutCurrency, type: "other" as const };
+        const { currency: _c, exchange_rate: _r, ...withoutFx } = updates as any;
+        const fallbackUpdates = { ...withoutFx, type: "other" as const };
         const { error: retryError } = await supabase
           .from("accounts")
           .update(fallbackUpdates)
@@ -1895,6 +1933,10 @@ export function useAccounts() {
 
   const remove = useCallback(async (id: string) => {
     await supabase.from("accounts").delete().eq("id", id);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(`zenfi_acc_currency_${id}`);
+      localStorage.removeItem(`zenfi_acc_fx_rate_${id}`);
+    }
     setData((prev) => prev.filter((a) => a.id !== id));
   }, []);
 

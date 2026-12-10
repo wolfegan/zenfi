@@ -152,3 +152,108 @@ export function getCurrencyMeta(code?: string | null): CurrencyInfo {
     }
   );
 }
+
+export interface FxPerformance {
+  isForeign: boolean;
+  currentRate: number | null; // BRL por 1 unidade da moeda
+  currentBrlValue: number;
+  costBrlValue: number | null;
+  gainBrl: number | null;
+  gainPct: number | null;
+}
+
+/** Interpreta cotação digitada pelo usuário ("5,25" ou "5.25"). */
+export function parseExchangeRate(input: string): number | null {
+  const cleaned = (input ?? "").replace(/[^\d.,]/g, "").trim();
+  if (!cleaned) return null;
+
+  let normalized = cleaned;
+  if (cleaned.includes(",") && cleaned.includes(".")) {
+    // Ex.: "1.234,56" -> remove separador de milhar "." e troca "," por "."
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else if (cleaned.includes(",")) {
+    normalized = cleaned.replace(",", ".");
+  }
+
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num;
+}
+
+/**
+ * Calcula o valor atual em BRL da conta estrangeira e o lucro/prejuízo cambial
+ * comparado à cotação de entrada informada pelo usuário.
+ */
+export function calculateFxPerformance(params: {
+  balance: number;
+  currency?: string | null;
+  entryRate?: number | null;
+  rates?: Record<string, number> | null;
+}): FxPerformance {
+  const balance = Number(params.balance) || 0;
+  const cur = (params.currency || "BRL").toUpperCase();
+  const entryRate =
+    params.entryRate != null && Number.isFinite(Number(params.entryRate)) && Number(params.entryRate) > 0
+      ? Number(params.entryRate)
+      : null;
+
+  if (cur === "BRL") {
+    return {
+      isForeign: false,
+      currentRate: 1,
+      currentBrlValue: balance,
+      costBrlValue: null,
+      gainBrl: null,
+      gainPct: null,
+    };
+  }
+
+  const costBrlValue = entryRate !== null ? balance * entryRate : null;
+
+  if (!params.rates) {
+    return {
+      isForeign: true,
+      currentRate: null,
+      currentBrlValue: balance,
+      costBrlValue,
+      gainBrl: null,
+      gainPct: null,
+    };
+  }
+
+  const currentRate = convertCurrency(1, cur, "BRL", params.rates);
+  if (!currentRate) {
+    return {
+      isForeign: true,
+      currentRate: null,
+      currentBrlValue: balance,
+      costBrlValue,
+      gainBrl: null,
+      gainPct: null,
+    };
+  }
+
+  const currentBrlValue = balance * currentRate;
+  if (costBrlValue === null) {
+    return {
+      isForeign: true,
+      currentRate,
+      currentBrlValue,
+      costBrlValue: null,
+      gainBrl: null,
+      gainPct: null,
+    };
+  }
+
+  const gainBrl = currentBrlValue - costBrlValue;
+  const gainPct = costBrlValue > 0 ? (gainBrl / costBrlValue) * 100 : 0;
+
+  return {
+    isForeign: true,
+    currentRate,
+    currentBrlValue,
+    costBrlValue,
+    gainBrl,
+    gainPct,
+  };
+}

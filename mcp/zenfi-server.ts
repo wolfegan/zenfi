@@ -305,7 +305,7 @@ const ENTITIES = {
   accounts: {
     label: "conta bancária / carteira / cartão benefício",
     fields:
-      "name (texto), type ('checking' | 'savings' | 'cash' | 'other' | 'benefit_vr' | 'benefit_va' | 'benefit_vt' | 'benefit_flex' | 'benefit_fuel' | 'benefit_health'), balance (número), color (hex, ex.: '#8A05BE')",
+      "name (texto), type ('checking' | 'savings' | 'cash' | 'other' | 'benefit_vr' | 'benefit_va' | 'benefit_vt' | 'benefit_flex' | 'benefit_fuel' | 'benefit_health'), balance (número), currency (ex.: 'BRL', 'USD', 'EUR'), exchange_rate (cotação de entrada em BRL, opcional), color (hex, ex.: '#8A05BE')",
   },
   categories: {
     label: "categoria",

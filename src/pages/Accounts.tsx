@@ -57,14 +57,18 @@ import {
   CreditCard,
   Layers,
   Globe,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   SUPPORTED_CURRENCIES,
+  calculateFxPerformance,
   convertCurrency,
   fetchExchangeRates,
   formatCurrencyValue,
   getCurrencyMeta,
+  parseExchangeRate,
 } from "@/lib/currency";
 import { useNavigate } from "react-router";
 import { demoAccounts } from "@/lib/demo-data";
@@ -154,6 +158,8 @@ export default function Accounts() {
     type: "checking",
     balance: "",
     currency: "BRL",
+    exchangeRate: "",
+    brlDepositHelper: "",
     color: "#0a0a0a",
   });
   const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
@@ -199,12 +205,25 @@ export default function Accounts() {
   );
 
   useEffect(() => {
-    if (hasForeignCurrency && !fxRates) {
+    const needsFx = hasForeignCurrency || (dialogOpen && form.currency !== "BRL");
+    if (needsFx && !fxRates) {
       fetchExchangeRates("BRL")
         .then((res) => setFxRates(res.rates))
         .catch(() => {});
     }
-  }, [hasForeignCurrency, fxRates]);
+  }, [hasForeignCurrency, dialogOpen, form.currency, fxRates]);
+
+  useEffect(() => {
+    if (dialogOpen && !editingAcc && form.currency !== "BRL" && !form.exchangeRate && fxRates) {
+      const rate = convertCurrency(1, form.currency, "BRL", fxRates);
+      if (rate > 0) {
+        setForm((prev) => ({
+          ...prev,
+          exchangeRate: rate.toFixed(4).replace(".", ","),
+        }));
+      }
+    }
+  }, [dialogOpen, editingAcc, form.currency, form.exchangeRate, fxRates]);
 
   if (isLoading) return null;
   if (!isAuthenticated) {
@@ -213,16 +232,27 @@ export default function Accounts() {
   }
 
   const resetForm = () => {
-    setForm({ name: "", type: "checking", balance: "", currency: "BRL", color: "#0a0a0a" });
+    setForm({
+      name: "",
+      type: "checking",
+      balance: "",
+      currency: "BRL",
+      exchangeRate: "",
+      brlDepositHelper: "",
+      color: "#0a0a0a",
+    });
     setPresetCategoryTab("bank");
   };
 
-  const toBRL = (acc: any) => {
-    const cur = (acc.currency || "BRL").toUpperCase();
-    const bal = acc.balance || 0;
-    if (cur === "BRL" || !fxRates) return bal;
-    return convertCurrency(bal, cur, "BRL", fxRates) || bal;
-  };
+  const getFx = (acc: any) =>
+    calculateFxPerformance({
+      balance: acc.balance || 0,
+      currency: acc.currency,
+      entryRate: acc.exchange_rate,
+      rates: fxRates,
+    });
+
+  const toBRL = (acc: any) => getFx(acc).currentBrlValue;
 
   const totalBalance = accounts.reduce((s: number, a: any) => s + toBRL(a), 0);
   const bankBalance = accounts
@@ -231,6 +261,16 @@ export default function Accounts() {
   const benefitBalance = accounts
     .filter((a: any) => isBenefitType(a.type, a.name))
     .reduce((s: number, a: any) => s + toBRL(a), 0);
+
+  let hasTrackedFx = false;
+  const totalFxGainBrl = accounts.reduce((s: number, a: any) => {
+    const fx = getFx(a);
+    if (fx.gainBrl !== null) {
+      hasTrackedFx = true;
+      return s + fx.gainBrl;
+    }
+    return s;
+  }, 0);
 
   const filteredAccounts = accounts.filter((a: any) => {
     if (filterTab === "bank") return !isBenefitType(a.type, a.name);
@@ -489,7 +529,22 @@ export default function Accounts() {
                       </label>
                       <Select
                         value={form.currency}
-                        onValueChange={(v) => setForm({ ...form, currency: v })}
+                        onValueChange={(v) => {
+                          const liveRate =
+                            v !== "BRL" && fxRates
+                              ? convertCurrency(1, v, "BRL", fxRates)
+                              : 0;
+                          setForm({
+                            ...form,
+                            currency: v,
+                            exchangeRate:
+                              v === "BRL"
+                                ? ""
+                                : !editingAcc && liveRate > 0
+                                ? liveRate.toFixed(4).replace(".", ",")
+                                : form.exchangeRate,
+                          });
+                        }}
                       >
                         <SelectTrigger className="text-xs h-9 rounded-xl">
                           <SelectValue />
@@ -504,6 +559,125 @@ export default function Accounts() {
                       </Select>
                     </div>
                   </div>
+
+                  {/* Acompanhamento Cambial (quando moeda != BRL) */}
+                  {form.currency !== "BRL" && (
+                    <div className="p-3.5 rounded-xl border border-indigo-500/25 bg-indigo-500/5 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 text-indigo-500" />
+                          Acompanhamento cambial
+                        </span>
+                        {fxRates && (
+                          <span className="text-[10px] text-muted-foreground tabular-nums">
+                            Hoje: R${" "}
+                            {convertCurrency(1, form.currency, "BRL", fxRates)
+                              .toFixed(2)
+                              .replace(".", ",")}
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-muted-foreground mb-1 block font-medium">
+                          Cotação de entrada (1 {form.currency} em R$)
+                        </label>
+                        <Input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="Ex.: 5,00"
+                          value={form.exchangeRate}
+                          onChange={(e) =>
+                            setForm({ ...form, exchangeRate: e.target.value })
+                          }
+                          className="h-9 text-xs rounded-xl tabular-nums"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-muted-foreground mb-1 block font-medium">
+                          Ou informe quanto aplicou em R$
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <BRLCurrencyInput
+                            value={form.brlDepositHelper}
+                            onChangeValue={(val) =>
+                              setForm({ ...form, brlDepositHelper: val })
+                            }
+                            placeholder="R$ 0,00"
+                            className="h-9 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 text-[11px] shrink-0 rounded-xl"
+                            onClick={() => {
+                              const brlVal = parseBRLAmount(form.brlDepositHelper);
+                              const rate =
+                                parseExchangeRate(form.exchangeRate) ||
+                                (fxRates
+                                  ? convertCurrency(1, form.currency, "BRL", fxRates)
+                                  : 0);
+                              if (brlVal > 0 && rate > 0) {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  exchangeRate:
+                                    prev.exchangeRate ||
+                                    rate.toFixed(4).replace(".", ","),
+                                  balance: formatCurrencyInput(brlVal / rate),
+                                }));
+                              } else {
+                                toast.error("Informe o valor em R$ e a cotação.");
+                              }
+                            }}
+                          >
+                            Calcular saldo
+                          </Button>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const bal = parseBRLAmount(form.balance);
+                        const entry = parseExchangeRate(form.exchangeRate);
+                        const preview = calculateFxPerformance({
+                          balance: bal,
+                          currency: form.currency,
+                          entryRate: entry,
+                          rates: fxRates,
+                        });
+                        if (bal <= 0 || (!preview.costBrlValue && !preview.currentRate)) {
+                          return null;
+                        }
+                        return (
+                          <div className="pt-2 border-t border-border/40 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                            {preview.costBrlValue !== null && (
+                              <span>
+                                Aplicado:{" "}
+                                <strong className="text-foreground">
+                                  {preview.costBrlValue.toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  })}
+                                </strong>
+                              </span>
+                            )}
+                            {preview.currentRate !== null && (
+                              <span>
+                                Hoje:{" "}
+                                <strong className="text-foreground">
+                                  {preview.currentBrlValue.toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  })}
+                                </strong>
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
 
                   {/* Cor */}
                   <div>
@@ -570,6 +744,10 @@ export default function Accounts() {
                           type: form.type as any,
                           balance: balanceVal,
                           currency: form.currency || "BRL",
+                          exchange_rate:
+                            form.currency === "BRL"
+                              ? null
+                              : parseExchangeRate(form.exchangeRate),
                           color: form.color,
                         };
                         if (!useDemo) {
@@ -661,6 +839,23 @@ export default function Accounts() {
             <p className="text-[10px] text-muted-foreground mt-1">
               Consolidado de todas as {accounts.length} contas e cartões
             </p>
+            {hasTrackedFx && fxRates && (
+              <p
+                className={`text-[11px] font-semibold mt-1 flex items-center gap-1 tabular-nums ${
+                  totalFxGainBrl >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {totalFxGainBrl >= 0 ? (
+                  <TrendingUp className="w-3 h-3" />
+                ) : (
+                  <TrendingDown className="w-3 h-3" />
+                )}
+                Variação cambial: {totalFxGainBrl >= 0 ? "+" : "-"}
+                {formatCurrency(Math.abs(totalFxGainBrl))}
+              </p>
+            )}
           </motion.div>
         </div>
 
@@ -755,6 +950,11 @@ export default function Accounts() {
                               type: acc.type,
                               balance: formatCurrencyInput(acc.balance),
                               currency: (acc.currency || "BRL").toUpperCase(),
+                              exchangeRate:
+                                acc.exchange_rate != null
+                                  ? String(acc.exchange_rate).replace(".", ",")
+                                  : "",
+                              brlDepositHelper: "",
                               color: acc.color,
                             });
                             setDialogOpen(true);
@@ -778,28 +978,63 @@ export default function Accounts() {
                       </div>
                     </div>
 
-                    <div className="mt-2">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-                          Saldo Disponível
-                        </span>
-                        {(acc.currency || "BRL").toUpperCase() !== "BRL" && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
-                            {getCurrencyMeta(acc.currency).flag} {(acc.currency || "BRL").toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-2xl font-bold tracking-tight tabular-nums">
-                        <PrivacyValue>
-                          {formatCurrencyValue(acc.balance, acc.currency || "BRL")}
-                        </PrivacyValue>
-                      </p>
-                      {(acc.currency || "BRL").toUpperCase() !== "BRL" && fxRates && (
-                        <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-                          ≈ {formatCurrency(toBRL(acc))} na cotação de hoje
-                        </p>
-                      )}
-                    </div>
+                    {(() => {
+                      const fx = getFx(acc);
+                      return (
+                        <div className="mt-2">
+                          <div className="flex items-center justify-between mb-0.5">
+                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
+                              Saldo Disponível
+                            </span>
+                            {fx.isForeign && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                                {getCurrencyMeta(acc.currency).flag}{" "}
+                                {(acc.currency || "BRL").toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-2xl font-bold tracking-tight tabular-nums">
+                            <PrivacyValue>
+                              {formatCurrencyValue(acc.balance, acc.currency || "BRL")}
+                            </PrivacyValue>
+                          </p>
+                          {fx.isForeign && fx.currentRate && (
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                              ≈ {formatCurrency(fx.currentBrlValue)} (cotação hoje: R${" "}
+                              {fx.currentRate.toFixed(2).replace(".", ",")})
+                            </p>
+                          )}
+                          {fx.gainBrl !== null &&
+                            fx.gainPct !== null &&
+                            fx.costBrlValue !== null &&
+                            acc.exchange_rate && (
+                              <div className="mt-2 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-1.5 text-[11px] tabular-nums">
+                                <span className="text-muted-foreground">
+                                  Entrada ({Number(acc.exchange_rate).toFixed(2).replace(".", ",")}
+                                  ): {formatCurrency(fx.costBrlValue)}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold ${
+                                    fx.gainBrl >= 0
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                  }`}
+                                >
+                                  {fx.gainBrl >= 0 ? (
+                                    <TrendingUp className="w-3 h-3" />
+                                  ) : (
+                                    <TrendingDown className="w-3 h-3" />
+                                  )}
+                                  {fx.gainBrl >= 0 ? "+" : "-"}
+                                  {formatCurrency(Math.abs(fx.gainBrl))} (
+                                  {fx.gainPct >= 0 ? "+" : ""}
+                                  {fx.gainPct.toFixed(1)}%)
+                                </span>
+                              </div>
+                            )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </motion.div>
               );
